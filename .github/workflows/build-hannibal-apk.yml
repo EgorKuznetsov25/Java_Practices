@@ -2,7 +2,7 @@ name: Build HANNIBAL TIMER APK
 on:
   workflow_dispatch:
   push:
-    branches: [ hannibal-timer ]
+    branches: [ main ]
     paths:
       - 'HannibalTimer/**'
       - '.github/workflows/build-hannibal-apk.yml'
@@ -22,6 +22,8 @@ jobs:
         run: |
           yes | sdkmanager --licenses >/dev/null
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
       - name: Build APK
         working-directory: HannibalTimer
         run: gradle --no-daemon assembleDebug
