@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     // Segments 0..43 are exercise blocks; segment 44 is the final minute.
     private final Handler handler = new Handler();
     private int round = 1, exercise = 0;
-    private boolean transition = false, running = false, finished = false;
+    private boolean transition = false, running = false, finished = false, finalMinute = false;
     private long remainingMs = WORK * 1000L, lastTick;
     private TextView clock, roundText, exerciseText, phaseText, elapsedText;
     private Button startButton;
@@ -128,27 +128,39 @@ public class MainActivity extends Activity {
     }
 
     private void advance() {
-        if (!transition) {
-            transition = true; remainingMs += TRANSITION * 1000L; signal(false);
-        } else {
-            transition = false; exercise++;
-            if (exercise >= 4) {
-                exercise = 0; round++;
-                if (round > ROUNDS) {
-                    // Exactly 44 minutes of intervals; final minute is a clear cooldown/finish timer.
-                    finished = false; round = ROUNDS; exercise = 3; transition = false;
-                    remainingMs = FINISH * 1000L;
-                    phaseText.setText("ФИНИШНАЯ МИНУТА");
-                    signal(true);
-                    return;
-                }
-            }
-            remainingMs += WORK * 1000L; signal(true);
+        if (finalMinute) {
+            finished = true;
+            running = false;
+            remainingMs = 0;
+            handler.removeCallbacks(ticker);
+            startButton.setText("ЗАВЕРШЕНО");
+            signal(true);
+            return;
         }
+        if (!transition) {
+            transition = true;
+            remainingMs += TRANSITION * 1000L;
+            signal(false);
+            return;
+        }
+        transition = false;
+        exercise++;
+        if (exercise >= 4) {
+            exercise = 0;
+            round++;
+            if (round > ROUNDS) {
+                finalMinute = true;
+                remainingMs += FINISH * 1000L;
+                signal(true);
+                return;
+            }
+        }
+        remainingMs += WORK * 1000L;
+        signal(true);
     }
 
     private void reset() {
-        running = false; finished = false; handler.removeCallbacks(ticker);
+        running = false; finished = false; finalMinute = false; handler.removeCallbacks(ticker);
         round = 1; exercise = 0; transition = false;
         remainingMs = WORK * 1000L; totalElapsedMs = 0;
         startButton.setText("СТАРТ"); render();
@@ -168,10 +180,12 @@ public class MainActivity extends Activity {
             roundText.setText("ТРЕНИРОВКА ЗАВЕРШЕНА"); exerciseText.setText("ОТЛИЧНАЯ РАБОТА!");
             phaseText.setText("45:00"); return;
         }
-        roundText.setText("КРУГ " + round + " / " + ROUNDS);
-        if (round == ROUNDS && exercise == 3 && !transition && elapsedWhole >= 44*60) {
-            exerciseText.setText("ЗАВЕРШЕНИЕ"); phaseText.setText("ФИНИШНАЯ МИНУТА");
+        if (finalMinute) {
+            roundText.setText("КРУГ 11 / 11");
+            exerciseText.setText("ЗАВЕРШЕНИЕ");
+            phaseText.setText("ФИНИШНАЯ МИНУТА");
         } else {
+            roundText.setText("КРУГ " + round + " / " + ROUNDS);
             exerciseText.setText(EXERCISES[exercise]);
             phaseText.setText(transition ? "ПЕРЕХОД / ОТДЫХ" : "РАБОТА");
         }
